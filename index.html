@@ -196,6 +196,19 @@ dialog::backdrop{background:rgba(10,14,20,.5)}
 .mapitem .terms{font-size:11.5px;color:var(--muted);font-family:var(--font-mono);overflow-wrap:anywhere;margin:0}
 .mapitem.cur{border-color:var(--accent)}
 .readnote{color:var(--muted);font-size:12px;margin:0}
+.dlg{display:flex;flex-direction:column;gap:11px;padding:20px 22px}
+.dlg h2{font-family:var(--font-display);font-size:19px;margin:0}
+.dlg h3{font-size:13px;margin:6px 0 0}
+.libitem{display:flex;gap:8px;align-items:center;min-width:0}
+.libitem .open{flex:1 1 0;min-width:0;text-align:left;display:flex;flex-direction:column;gap:1px;white-space:normal}
+.libitem .open b{font-weight:500;overflow-wrap:anywhere}
+.libitem .open span{font-size:11.5px;color:var(--muted);font-family:var(--font-mono)}
+.libitem.cur .open{border-color:var(--accent);background:var(--accent-soft)}
+#libList{display:flex;flex-direction:column;gap:6px;max-height:38vh;overflow:auto;padding:2px}
+#libPath{flex:1 1 0;min-width:0;border:1px solid var(--line);border-radius:6px;background:var(--raised);padding:6px 9px;font-family:var(--font-mono);font-size:12.5px}
+#libWhere{overflow-wrap:anywhere}
+#recent{margin-top:18px;display:flex;flex-direction:column;gap:6px}
+#recent h3{font-size:13px;margin:0}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:7px 14px;border-radius:999px;font-size:13px;z-index:50;pointer-events:none}
 
 @media (max-width:820px){
@@ -214,6 +227,7 @@ dialog::backdrop{background:rgba(10,14,20,.5)}
   <span class="brand">논문 리더</span>
   <button class="btn primary" id="openBtn" type="button">PDF 열기</button>
   <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden>
+  <button class="btn" id="libBtn" type="button" title="전에 연 논문으로 돌아가기, 저장 위치 정하기">열었던 논문</button>
   <div class="group">
     <input id="axInput" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="arXiv 번호" aria-label="arXiv 번호 또는 주소" title="arXiv 번호(예: 2408.12345)나 arXiv 주소를 넣으면 그 논문을 엽니다">
     <button class="btn" id="axBtn" type="button">arXiv 열기</button>
@@ -258,12 +272,14 @@ dialog::backdrop{background:rgba(10,14,20,.5)}
         <h1>읽을 논문 PDF를 여기에 끌어다 놓으세요</h1>
         <p>파일은 이 컴퓨터에서 바로 열립니다. AI에 물을 때만 해당 내용이 설정에서 고른 AI 회사로 전송됩니다. 먼저 오른쪽 위 AI 설정에서 API 키를 넣으세요.</p>
         <button class="btn primary" id="openBtn2" type="button">PDF 열기</button>
+        <div id="recent" hidden><h3>최근에 연 논문</h3><div id="recentList" style="display:flex;flex-direction:column;gap:6px"></div></div>
         <dl>
           <dt>arXiv 논문</dt><dd>위쪽 칸에 arXiv 번호(예: 2408.12345)나 주소를 넣고 arXiv 열기를 누르면 내려받지 않고 바로 엽니다.</dd>
           <dt>글자 선택</dt><dd>문장이나 수식을 끌어서 선택하면 설명, 번역, 유도, 참고문헌 버튼이 뜹니다.</dd>
           <dt>옛날 논문</dt><dd>스캔본처럼 글자가 잡히지 않는 PDF는 상단의 글자 인식으로 AI가 쪽 단위로 읽습니다.</dd>
           <dt>영역 캡처</dt><dd>그림, 표, 글자가 깨지는 수식은 상단의 영역 캡처로 잡아서 묻습니다.</dd>
           <dt>긴 논문 · 리뷰</dt><dd>긴 논문은 논문 지도를 만들어 질문마다 관련 구간을 찾아 읽습니다. 리뷰 논문은 위쪽 읽기 방식에서 리뷰를 고르면 질문과 답변 방식이 바뀝니다.</dd>
+          <dt>열었던 논문</dt><dd>연 논문은 대화와 함께 저장되어, 위쪽 열었던 논문에서 다시 엽니다. 저장 위치도 거기서 정합니다.</dd>
           <dt>대화</dt><dd>논문 전체를 맥락으로 질문합니다. 답변의 p.3 같은 표시를 누르면 그 쪽으로 이동합니다.</dd>
           <dt>요약</dt><dd>방법, 결과, 기여, 가정과 근사를 정리하고 핵심 문장을 본문에 색으로 표시합니다.</dd>
           <dt>메모</dt><dd>답변을 논문별 메모로 저장하고 Markdown으로 복사합니다.</dd>
@@ -381,6 +397,22 @@ dialog::backdrop{background:rgba(10,14,20,.5)}
     </div>
   </form>
 </dialog>
+<dialog id="libDlg" aria-labelledby="libTitle">
+  <div class="dlg">
+    <h2 id="libTitle">열었던 논문</h2>
+    <p class="hint">새 논문을 열어도 이전 논문은 여기에 남습니다. 논문마다 PDF, 대화, 메모, 글자 인식 결과, 논문 지도가 함께 저장됩니다.</p>
+    <div id="libList"></div>
+    <h3>저장 위치</h3>
+    <p class="status" id="libWhere"></p>
+    <div class="row" id="libActs"></div>
+    <div class="row" id="libPathRow" hidden>
+      <input id="libPath" type="text" spellcheck="false" autocomplete="off" aria-label="저장 폴더 경로" placeholder="~/Documents/논문 리더">
+      <button class="btn small" type="button" id="libPathUse">이 경로 사용</button>
+    </div>
+    <p class="status" id="libStatus" role="status"></p>
+    <div class="row" style="justify-content:flex-end"><button class="btn" type="button" id="libClose">닫기</button></div>
+  </div>
+</dialog>
 <div id="selbar" hidden role="toolbar" aria-label="선택 도구"></div>
 <div id="toast" hidden role="status"></div>
 
@@ -402,6 +434,7 @@ const S = {
   refs: { list: [], section: "" }, highlights: [], busy: false, ctl: null,
   capture: false, sel: null, shot: null, attach: null,
   long: false, blocks: [], chunks: [], map: null, scope: null, mode: "paper",
+  thread: [], raw: null, fileSize: 0,
 };
 const cap = { sample: null, sampleKnown: true, images: true, maxImages: 2, db: null, uid: null };
 
@@ -516,10 +549,11 @@ $("axInput").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.is
 
 async function openFile(file) {
   if (S.busy) stopCall();
+  await flushState();
   notice("");
   $("docName").textContent = file.name + " 여는 중"; $("docName").title = file.name;
-  let pdf;
-  try { pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise; }
+  let pdf, raw = null;
+  try { raw = new Uint8Array(await file.arrayBuffer()); pdf = await pdfjsLib.getDocument({ data: raw.slice() }).promise; }
   catch (e) {
     $("docName").textContent = S.name;
     notice(e && e.name === "PasswordException" ? "암호가 걸린 PDF는 열 수 없습니다. 암호를 푼 파일로 다시 시도하세요." : "이 파일을 PDF로 읽지 못했습니다. 파일이 손상되지 않았는지 확인하세요.");
@@ -529,6 +563,7 @@ async function openFile(file) {
   const gen = ++S.gen;
   Object.assign(S, { pdf, name: file.name, key: String((pdf.fingerprints && pdf.fingerprints[0]) || file.name + file.size).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 80) || "paper",
     pages: [], turns: [], notes: [], highlights: [], paperText: "", truncated: false, refs: { list: [], section: "" }, cur: 1, attach: null, sparse: null, long: false, blocks: [], chunks: [], map: null, scope: null });
+  S.thread = []; S.raw = raw; S.fileSize = file.size || (raw ? raw.length : 0);
   resetPanels();
   $("empty").hidden = true; $("pages").textContent = "";
   for (const id of ["navGroup", "zoomGroup", "capBtn", "ocrBtn"]) $(id).hidden = false;
@@ -570,6 +605,7 @@ async function openFile(file) {
   renderMap();
   renderVisible(true);
   loadNotes(); loadOcr(); loadMap();
+  await libAfterOpen(gen);
 }
 function indexPage(p) {
   let text = "", norm = ""; const map = [];
@@ -1000,6 +1036,9 @@ async function runAction(kind, src, question, extra) {
   if (ctx && ctx.partial) m.append(el("p", "readnote", "읽은 부분: " + (ctx.map ? "논문 지도 + " : "") + ctx.label + (ctx.note ? " · " + ctx.note : "")));
   if (text == null) return;
   if (kind !== "translate") S.turns.push({ role: "user", content: modelUser }, { role: "assistant", content: text });
+  S.thread.push({ r: "u", kind, page: src ? src.page : null, quote: src && src.text ? src.text.slice(0, 2000) : "", q: question || "", img: !!(src && src.blob) },
+    { r: "a", text, note: ctx && ctx.partial ? "읽은 부분: " + (ctx.map ? "논문 지도 + " : "") + ctx.label : "", kind: KIND[kind], page: src ? src.page : null, quote: src && src.text ? src.text.slice(0, 600) : (question || "") });
+  touchState();
   addActs(m, text, { kind: KIND[kind], page: src ? src.page : null, quote: src && src.text ? src.text : (question || (src && src.blob ? "(캡처 영역)" : "")) });
 }
 function setAttach(a) {
@@ -1101,6 +1140,7 @@ async function runHighlights(part) {
     const keep = c ? S.highlights.filter((h) => h.page < c.from || h.page > c.to) : [];
     S.highlights = keep.concat(items).sort((a, b) => a.page - b.page);
     renderHighlights(); for (const p of S.pages) if (p.rendered) paintHighlights(p);
+    touchState();
   } catch (e) { list.textContent = ""; list.append(el("li", "err", e && e.code === "cancelled" ? "중지했습니다." : errMsg(e))); if (S.highlights.length) renderHighlights(); }
   finally { setBusy(false); S.ctl = null; }
 }
@@ -1253,6 +1293,7 @@ async function runOcr(redo) {
 }
 const ocrRef = () => (cap.db && cap.uid && S.key) ? cap.db.collection("data/users/" + cap.uid).doc("ocr-" + S.key) : null;
 function saveOcr() {
+  touchState();
   const pages = {}; for (const p of S.pages) if (p.ocr != null) pages[String(p.num)] = p.ocr;
   const payload = { name: S.name, updated: Date.now(), pages };
   try { localStorage.setItem("paper-reader:ocr:" + S.key, JSON.stringify(pages)); } catch (_) {}
@@ -1304,13 +1345,15 @@ function renderStarters() {
   }
   renderSug();
 }
-function setMode(mode, auto) {
+function setMode(mode, auto, silent) {
   const changed = S.mode !== mode; S.mode = mode;
+  if (!auto && changed) touchState();
   $("modePaper").setAttribute("aria-pressed", String(mode === "paper")); $("modeReview").setAttribute("aria-pressed", String(mode === "review"));
   $("sumHint").textContent = mode === "review"
     ? "리뷰 요약은 범위, 분야의 구성, 방법 비교, 합의된 결과, 쟁점과 미해결 문제, 전망, 주제별 필독 문헌 순서로 정리합니다."
     : "요약은 풀려는 문제, 방법, 주요 결과, 기여, 가정과 근사, 한계 순서로 정리합니다. 핵심 문장 표시는 본문에서 해당 문장을 찾아 색으로 칠합니다.";
   renderStarters();
+  if (silent) return;
   if (auto && mode === "review") toast("리뷰 논문으로 보여 리뷰 방식으로 열었습니다. 위에서 바꿀 수 있습니다.");
   else if (!auto && changed) toast(mode === "review" ? "리뷰 방식: 추천 질문과 답변 방식이 리뷰 논문용으로 바뀝니다" : "논문 방식으로 바꿨습니다");
 }
@@ -1402,6 +1445,7 @@ function renderMap() {
 }
 const mapRef = () => (cap.db && cap.uid && S.key) ? cap.db.collection("data/users/" + cap.uid).doc("map-" + S.key) : null;
 function saveMap() {
+  touchState();
   const payload = { name: S.name, updated: Date.now(), sig: S.mapSig, items: JSON.parse(JSON.stringify(S.map)) };
   try { localStorage.setItem("paper-reader:map:" + S.key, JSON.stringify({ sig: payload.sig, items: payload.items })); } catch (_) {}
   const ref = mapRef(); if (!ref || bytes(JSON.stringify(payload)) > 240000) return;
@@ -1443,6 +1487,7 @@ async function loadNotes() {
 }
 let saving = Promise.resolve(), saveT;
 function saveNotes() {
+  touchState();
   clearTimeout(saveT);
   saveT = setTimeout(() => {
     const key = S.key, payload = { name: S.name, updated: Date.now(), notes: JSON.parse(JSON.stringify(S.notes)) }, ref = noteRef();
@@ -1488,6 +1533,292 @@ $("copyNotes").onclick = () => {
   if (!S.notes.length) { toast("복사할 메모가 없습니다"); return; }
   copyText("# " + S.name.replace(/\.pdf$/i, "") + "\n\n" + S.notes.slice().reverse().map(noteMD).join("\n---\n\n"));
 };
+
+/* ---------- library: opened papers stay available, with their conversation ---------- */
+const errText = (e) => String((e && e.message) || e || "").slice(0, 160);
+const safeName = (name) => String(name || "").replace(/\.pdf$/i, "").replace(/[\/\\:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 70) || "paper";
+function idbOpen() {
+  return new Promise((res, rej) => {
+    let rq; try { rq = indexedDB.open("paper-reader", 1); } catch (e) { rej(e); return; }
+    rq.onupgradeneeded = () => { for (const n of ["pdf", "state", "meta", "kv"]) if (!rq.result.objectStoreNames.contains(n)) rq.result.createObjectStore(n); };
+    rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error); rq.onblocked = () => rej(new Error("blocked"));
+    setTimeout(() => rej(new Error("timeout")), 4000);
+  });
+}
+function idbReq(db, store, mode, fn) {
+  return new Promise((res, rej) => {
+    let r; const tx = db.transaction(store, mode);
+    tx.oncomplete = () => res(r ? r.result : undefined); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error);
+    r = fn(tx.objectStore(store));
+  });
+}
+function makeIdbStore(db) {
+  return {
+    kind: "idb", label: "이 브라우저 안",
+    list: async () => (await idbReq(db, "meta", "readonly", (st) => st.getAll())) || [],
+    hasPdf: async (m) => (await idbReq(db, "pdf", "readonly", (st) => st.getKey(m.key))) !== undefined,
+    putPdf: (m, bytes) => idbReq(db, "pdf", "readwrite", (st) => st.put(bytes, m.key)),
+    getPdf: async (m) => (await idbReq(db, "pdf", "readonly", (st) => st.get(m.key))) || null,
+    putState: async (m, state) => { await idbReq(db, "state", "readwrite", (st) => st.put(state, m.key)); await idbReq(db, "meta", "readwrite", (st) => st.put(m, m.key)); },
+    getState: async (m) => (await idbReq(db, "state", "readonly", (st) => st.get(m.key))) || null,
+    remove: async (m) => { for (const n of ["pdf", "state", "meta"]) await idbReq(db, n, "readwrite", (st) => st.delete(m.key)); },
+    trashNote: "브라우저에 저장된 사본을 지웁니다",
+  };
+}
+function makeMemStore() {
+  const pdf = new Map(), state = new Map(), meta = new Map();
+  return {
+    kind: "mem", label: "이 창을 닫기 전까지만(저장되지 않음)",
+    list: async () => [...meta.values()], hasPdf: async (m) => pdf.has(m.key),
+    putPdf: async (m, b) => { pdf.set(m.key, b); if (!meta.has(m.key)) meta.set(m.key, m); }, getPdf: async (m) => pdf.get(m.key) || null,
+    putState: async (m, st) => { state.set(m.key, st); meta.set(m.key, m); }, getState: async (m) => state.get(m.key) || null,
+    remove: async (m) => { pdf.delete(m.key); state.delete(m.key); meta.delete(m.key); },
+    trashNote: "목록에서 지웁니다",
+  };
+}
+/* A folder on disk: index.json lists the papers; each paper has its own folder with the PDF,
+   state.json, and readable Markdown copies of the conversation and notes. */
+function makeDirStore(io, kind, label) {
+  let index = null;
+  const load = async () => {
+    if (index) return index;
+    let t = null; try { t = await io.readText("index.json"); } catch (_) {}
+    try { index = t ? JSON.parse(t) : { papers: [] }; } catch (_) { index = { papers: [] }; }
+    if (!index || !Array.isArray(index.papers)) index = { papers: [] };
+    return index;
+  };
+  const find = (m) => index.papers.find((p) => p.key === m.key);
+  const upsert = (m, extra) => {
+    const old = find(m), row = Object.assign({}, old || {}, { key: m.key, name: m.name, pages: m.pages, updated: m.updated, size: m.size }, extra || {});
+    if (old) index.papers[index.papers.indexOf(old)] = row; else index.papers.push(row);
+    return row;
+  };
+  const saveIndex = () => io.writeText("index.json", JSON.stringify(index, null, 1));
+  const dirOf = (m) => { const old = find(m); return (old && old.dir) || safeName(m.name) + " [" + String(m.key).slice(0, 6) + "]"; };
+  return {
+    kind, label, trashNote: io.trashNote,
+    list: async () => (await load()).papers.slice(),
+    hasPdf: async (m) => { await load(); const p = find(m); return !!(p && p.pdf); },
+    putPdf: async (m, bytes) => { await load(); const dir = dirOf(m), fn = safeName(m.name) + ".pdf"; await io.mkdir(dir); await io.writeBytes(dir + "/" + fn, bytes); upsert(m, { dir, pdf: fn }); await saveIndex(); },
+    getPdf: async (m) => { await load(); const p = find(m); return p && p.pdf ? io.readBytes(p.dir + "/" + p.pdf) : null; },
+    putState: async (m, state) => {
+      await load(); const dir = dirOf(m); await io.mkdir(dir);
+      await io.writeText(dir + "/state.json", JSON.stringify(state));
+      await io.writeText(dir + "/대화.md", threadMD(state));
+      if (state.notes && state.notes.length) await io.writeText(dir + "/메모.md", "# " + safeName(state.name) + " 메모\n\n" + state.notes.slice().reverse().map(noteMD).join("\n---\n\n"));
+      upsert(m, { dir }); await saveIndex();
+    },
+    getState: async (m) => { await load(); const p = find(m); if (!p || !p.dir) return null; const t = await io.readText(p.dir + "/state.json"); try { return t ? JSON.parse(t) : null; } catch (_) { return null; } },
+    remove: async (m) => { await load(); const p = find(m); if (!p) return; if (p.dir) await io.trash(p.dir); index.papers = index.papers.filter((x) => x.key !== m.key); await saveIndex(); },
+  };
+}
+function threadMD(st) {
+  const L = ["# " + safeName(st.name), "", "> 논문 리더 대화 기록 · " + new Date(st.updated).toLocaleString("ko-KR"), ""];
+  for (const r of st.thread || []) {
+    if (r.r === "u") {
+      L.push("## " + (KIND[r.kind] || "질문") + (r.page ? " · p." + r.page : ""), "");
+      if (r.quote) L.push(...String(r.quote).split("\n").map((l) => "> " + l), "");
+      if (r.q) L.push(r.q, "");
+      if (r.img) L.push("(캡처한 이미지는 저장되지 않습니다)", "");
+    } else { L.push(String(r.text || "").trim(), ""); if (r.note) L.push("*" + r.note + "*", ""); L.push("---", ""); }
+  }
+  return L.join("\n");
+}
+
+let Lib = makeMemStore();
+const LibState = { db: null, handle: null, ready: null };
+
+function fsaIO(root) {
+  const walk = async (rel, create) => { const parts = rel.split("/"), name = parts.pop(); let h = root; for (const p of parts) h = await h.getDirectoryHandle(p, { create }); return [h, name]; };
+  const miss = (e) => e && (e.name === "NotFoundError" || e.name === "TypeMismatchError");
+  const write = async (rel, data) => { const [h, n] = await walk(rel, true); const w = await (await h.getFileHandle(n, { create: true })).createWritable(); await w.write(data); await w.close(); };
+  const file = async (rel) => { const [h, n] = await walk(rel, false); return (await h.getFileHandle(n)).getFile(); };
+  return {
+    readText: async (rel) => { try { return await (await file(rel)).text(); } catch (e) { if (miss(e)) return null; throw e; } },
+    writeText: write,
+    readBytes: async (rel) => { try { return new Uint8Array(await (await file(rel)).arrayBuffer()); } catch (e) { if (miss(e)) return null; throw e; } },
+    writeBytes: write,
+    mkdir: async (rel) => { let h = root; for (const p of rel.split("/")) h = await h.getDirectoryHandle(p, { create: true }); },
+    trash: async (rel) => { const [h, n] = await walk(rel, false); await h.removeEntry(n, { recursive: true }); },
+    trashNote: "폴더를 지웁니다. 되돌릴 수 없습니다",
+  };
+}
+async function useFolder(h) {
+  try { if (LibState.db) await idbReq(LibState.db, "kv", "readwrite", (st) => st.put(h, "dir")); } catch (_) {}
+  LibState.handle = null;
+  await switchStore(makeDirStore(fsaIO(h), "folder", "이 컴퓨터의 폴더: " + h.name));
+  notice("");
+}
+async function pickFolder() {
+  try { await useFolder(await window.showDirectoryPicker({ mode: "readwrite", id: "paper-reader" })); }
+  catch (e) { if (!e || e.name !== "AbortError") libStatus("폴더를 쓸 수 없습니다: " + errText(e), true); }
+}
+async function reconnectFolder() {
+  const h = LibState.handle; if (!h) return;
+  try { if ((await h.requestPermission({ mode: "readwrite" })) === "granted") await useFolder(h); else libStatus("폴더 접근을 허용하지 않았습니다.", true); }
+  catch (e) { libStatus("폴더를 다시 연결하지 못했습니다: " + errText(e), true); }
+}
+async function useBrowserStore() {
+  try { if (LibState.db) await idbReq(LibState.db, "kv", "readwrite", (st) => st.delete("dir")); } catch (_) {}
+  await flushState();
+  Lib = LibState.db ? makeIdbStore(LibState.db) : makeMemStore(); libStatus("브라우저 안 저장으로 바꿨습니다. 폴더에 있던 논문은 그대로 남아 있습니다."); renderLib();
+}
+function storeControls(acts) {
+  $("libPathRow").hidden = true;
+  const btn = (label, fn, primary) => { const b = el("button", "btn small" + (primary ? " primary" : ""), label); b.type = "button"; b.onclick = fn; acts.append(b); };
+  if (!window.showDirectoryPicker) { $("libWhere").textContent = "지금은 " + Lib.label + "에 저장합니다. 이 브라우저는 폴더에 저장하는 기능이 없습니다(크롬과 엣지에서 가능)."; return; }
+  if (Lib.kind === "folder") { btn("다른 폴더 고르기", pickFolder); btn("브라우저 안 저장으로 되돌리기", useBrowserStore); return; }
+  $("libWhere").textContent = "지금은 " + Lib.label + "에 저장합니다. 폴더를 고르면 이 컴퓨터의 그 폴더에 PDF와 대화 파일로 저장하고, 지금까지 연 논문도 옮깁니다.";
+  if (LibState.handle) btn("폴더 다시 연결 (" + LibState.handle.name + ")", reconnectFolder, true);
+  btn(LibState.handle ? "다른 폴더 고르기" : "저장 폴더 고르기", pickFolder, !LibState.handle);
+}
+
+async function initLib() {
+  try { LibState.db = await idbOpen(); Lib = makeIdbStore(LibState.db); } catch (_) { Lib = makeMemStore(); }
+
+  /* In Chrome and Edge the reader can keep papers in a folder the person picks. */
+  try {
+    if (LibState.db && window.showDirectoryPicker) {
+      const h = await idbReq(LibState.db, "kv", "readonly", (st) => st.get("dir"));
+      if (h && h.queryPermission) {
+        const perm = await h.queryPermission({ mode: "readwrite" });
+        if (perm === "granted") Lib = makeDirStore(fsaIO(h), "folder", "이 컴퓨터의 폴더: " + h.name);
+        else { LibState.handle = h; notice("저장 폴더(" + h.name + ")를 다시 연결해야 전에 연 논문이 보입니다.", [["폴더 다시 연결", reconnectFolder], ["닫기", () => notice("")]]); }
+      }
+    }
+  } catch (_) {}
+  renderLib();
+}
+/* Move to another store, taking along what the old one holds. */
+async function switchStore(next, quiet) {
+  await flushState();
+  const old = Lib; let moved = 0, failed = 0;
+  if (old !== next && old.kind !== next.kind) {
+    let items = []; try { items = await old.list(); } catch (_) {}
+    for (const m of items) {
+      try {
+        if (await next.hasPdf(m)) continue;
+        const b = await old.getPdf(m); if (!b) continue;
+        await next.putPdf(m, b); const st = await old.getState(m); if (st) await next.putState(m, st); moved++;
+      } catch (_) { failed++; }
+    }
+  }
+  Lib = next;
+  if (S.pdf && S.key && S.sparse != null) { statePending = true; await flushState(); }
+  if (!quiet) libStatus("저장 위치: " + Lib.label + (moved ? " · 논문 " + moved + "편을 옮겼습니다" : "") + (failed ? " · " + failed + "편은 옮기지 못했습니다" : ""), !!failed);
+  renderLib();
+}
+function libStatus(msg, bad) { const n = $("libStatus"); n.textContent = msg || ""; n.style.color = bad ? "var(--bad)" : ""; }
+const curMeta = () => ({ key: S.key, name: S.name, pages: S.pages.length, updated: Date.now(), size: S.fileSize || 0 });
+function snapshot() {
+  const ocr = {}; for (const p of S.pages) if (p.ocr != null) ocr[String(p.num)] = p.ocr;
+  return {
+    v: 1, key: S.key, name: S.name, pages: S.pages.length, updated: Date.now(), mode: S.mode,
+    turns: S.turns.slice(-60), thread: S.thread,
+    highlights: S.highlights.map((h) => ({ page: h.page, type: h.type, quote: h.quote, note: h.note })),
+    notes: S.notes, ocr, map: mapCount() ? { sig: S.mapSig, items: S.map } : null,
+  };
+}
+let stateT = null, statePending = false;
+function touchState() { if (!S.key || !S.pdf) return; statePending = true; clearTimeout(stateT); stateT = setTimeout(flushState, 900); }
+async function flushState() {
+  clearTimeout(stateT);
+  if (!statePending || !S.key || !S.pdf || S.sparse == null) { statePending = false; return; }
+  statePending = false;
+  try { await LibState.ready; await Lib.putState(curMeta(), JSON.parse(JSON.stringify(snapshot()))); }
+  catch (e) { libStatus("대화를 저장하지 못했습니다: " + errText(e), true); }
+  renderLib();
+}
+async function libAfterOpen(gen) {
+  await LibState.ready;
+  const m = curMeta();
+  try { if (S.raw && !(await Lib.hasPdf(m))) await Lib.putPdf(m, S.raw); }
+  catch (e) { toast("이 PDF를 저장하지 못했습니다. 이번에는 열어서 읽을 수만 있습니다."); libStatus("PDF를 저장하지 못했습니다: " + errText(e), true); }
+  S.raw = null;
+  if (gen !== S.gen) return;
+  let st = null; try { st = await Lib.getState(m); } catch (_) {}
+  if (gen !== S.gen) return;
+  if (st) restoreState(st);
+  statePending = true; await flushState();
+}
+function restoreState(st) {
+  const turns = Array.isArray(st.turns) ? st.turns.filter((t) => t && (t.role === "user" || t.role === "assistant") && typeof t.content === "string") : [];
+  S.turns = []; for (let i = 0; i + 1 < turns.length; i += 2) if (turns[i].role === "user" && turns[i + 1].role === "assistant") S.turns.push(turns[i], turns[i + 1]);
+  S.thread = Array.isArray(st.thread) ? st.thread.filter((r) => r && (r.r === "u" || r.r === "a")) : [];
+  if (st.mode === "paper" || st.mode === "review") setMode(st.mode, false, true);
+  if (Array.isArray(st.notes) && st.notes.length) { const have = new Set(S.notes.map((n) => n.id)); S.notes = S.notes.concat(st.notes.filter((n) => n && !have.has(n.id))); renderNotes(); }
+  if (st.ocr && typeof st.ocr === "object") { let n = 0; for (const p of S.pages) { const t = st.ocr[String(p.num)]; if (p.ocr == null && typeof t === "string" && t) { p.ocr = t; n++; } } if (n) applyOcr(); }
+  if (!mapCount() && st.map && st.map.sig === S.mapSig && Array.isArray(st.map.items) && st.map.items.length === S.chunks.length) { S.map = st.map.items.map((x) => (x && x.summary ? { title: String(x.title || ""), summary: String(x.summary), terms: String(x.terms || "") } : null)); renderMap(); }
+  if (Array.isArray(st.highlights) && st.highlights.length) {
+    S.highlights = st.highlights.map((h) => ({ page: Number(h.page) || 0, type: ["method", "result", "novelty"].includes(h.type) ? h.type : "result", quote: String(h.quote || ""), note: String(h.note || "") }));
+    for (const h of S.highlights) locate(h); renderHighlights(); for (const p of S.pages) if (p.rendered) paintHighlights(p);
+  }
+  renderThread();
+  if (S.long && mapCount() >= S.chunks.length) notice("");
+  if (S.thread.length) toast("전에 나눈 대화를 이어서 불러왔습니다");
+}
+function renderThread() {
+  for (const n of [...$("thread").children]) if (n.id !== "starter") n.remove();
+  $("starter").hidden = S.thread.length > 0;
+  for (const r of S.thread) {
+    if (r.r === "u") {
+      const m = addUserMsg(KIND[r.kind] ? r.kind : "ask", r.page ? { page: r.page, text: r.quote || "" } : null, r.q || "");
+      if (r.img) m.append(el("span", "thinking", "(캡처한 이미지는 저장되지 않습니다)"));
+    } else {
+      const m = el("div", "msg ai"), body = el("div", "md"); setMD(body, String(r.text || "")); m.append(body);
+      if (r.note) m.append(el("p", "readnote", r.note));
+      addActs(m, String(r.text || ""), { kind: r.kind || "질문", page: r.page || null, quote: r.quote || "" });
+      $("thread").append(m);
+    }
+  }
+  $("thread").scrollTop = $("thread").scrollHeight;
+}
+async function openFromLib(m) {
+  if (S.pdf && m.key === S.key) { if ($("libDlg").open) $("libDlg").close(); return; }
+  libStatus("여는 중…");
+  try {
+    const b = await Lib.getPdf(m);
+    if (!b) { libStatus("저장된 PDF 파일을 찾지 못했습니다. 폴더에서 지워졌다면 목록에서 지우고 PDF를 다시 여세요.", true); return; }
+    if ($("libDlg").open) $("libDlg").close(); libStatus("");
+    await openFile(new File([b], m.name || "paper.pdf", { type: "application/pdf" }));
+  } catch (e) { libStatus("이 논문을 열지 못했습니다: " + errText(e), true); }
+}
+function libRow(m, withDelete) {
+  const row = el("div", "libitem" + (S.pdf && m.key === S.key ? " cur" : ""));
+  const open = el("button", "btn open"); open.type = "button";
+  open.append(el("b", null, m.name || "(이름 없음)"), el("span", null, (m.pages ? m.pages + "쪽 · " : "") + (m.updated ? new Date(m.updated).toLocaleDateString("ko-KR") : "") + (S.pdf && m.key === S.key ? " · 지금 열려 있음" : "")));
+  open.onclick = () => openFromLib(m); row.append(open);
+  if (withDelete) {
+    const del = el("button", "btn small", "지우기"); del.type = "button"; del.title = Lib.trashNote || "";
+    del.onclick = async () => {
+      if (!del.dataset.sure) { del.dataset.sure = "1"; del.textContent = "정말 지우기"; libStatus((m.name || "") + ": " + (Lib.trashNote || "지웁니다") + ". 한 번 더 누르면 실행합니다."); setTimeout(() => { if (del.isConnected) { delete del.dataset.sure; del.textContent = "지우기"; } }, 4000); return; }
+      try { await Lib.remove(m); libStatus("목록에서 지웠습니다."); } catch (e) { libStatus("지우지 못했습니다: " + errText(e), true); }
+      renderLib();
+    };
+    row.append(del);
+  }
+  return row;
+}
+let libSeq = 0;
+async function renderLib() {
+  const seq = ++libSeq; let items = [];
+  try { items = await Lib.list(); } catch (e) { libStatus("목록을 읽지 못했습니다: " + errText(e), true); }
+  if (seq !== libSeq) return;
+  items.sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  $("libBtn").textContent = "열었던 논문" + (items.length ? " " + items.length : "");
+  const list = $("libList"); list.textContent = "";
+  if (!items.length) list.append(el("p", "hint", "아직 연 논문이 없습니다. PDF를 열면 여기에 쌓입니다."));
+  for (const m of items) list.append(libRow(m, true));
+  const rl = $("recentList"); rl.textContent = ""; $("recent").hidden = !items.length;
+  for (const m of items.slice(0, 6)) rl.append(libRow(m, false));
+  $("libWhere").textContent = "저장 위치: " + Lib.label;
+  const acts = $("libActs"); acts.textContent = ""; storeControls(acts);
+}
+$("libBtn").onclick = () => { libStatus(""); renderLib(); if (!$("libDlg").open) $("libDlg").showModal(); };
+$("libClose").onclick = () => $("libDlg").close();
+window.addEventListener("pagehide", () => { flushState(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushState(); });
+LibState.ready = initLib();
 
 /* ---------- settings ---------- */
 function setLang(l) { S.lang = l; $("langKo").setAttribute("aria-pressed", String(l === "ko")); $("langEn").setAttribute("aria-pressed", String(l === "en")); try { localStorage.setItem("paper-reader:lang", l); } catch (_) {} }
