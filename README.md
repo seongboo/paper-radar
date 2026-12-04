@@ -52,3 +52,7 @@
 ## 포함된 라이브러리
 
 PDF.js, KaTeX, marked, DOMPurify
+
+## 라이선스
+
+이 브랜치의 코드는 [MIT 라이선스](LICENSE)를 따른다. 함께 들어 있는 라이브러리와 글꼴은 각자의 라이선스를 따르며 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)에 적혀 있다.
